@@ -1,4 +1,5 @@
 const { ModalBuilder, TextInputBuilder, TextInputStyle, ActionRowBuilder } = require('discord.js');
+const { isStaff } = require('../../utils/auth');
 
 module.exports = {
   customId: 'ticket:rename',
@@ -6,6 +7,10 @@ module.exports = {
     const channel = interaction.channel;
     const isTicket = channel.topic && channel.topic.includes('uid:');
     if (!isTicket) return interaction.reply({ ephemeral: true, content: 'This is not a ticket channel.' });
+
+    if (!isStaff(interaction.user.id)) {
+      return interaction.reply({ ephemeral: true, content: 'Only support can rename tickets.' });
+    }
 
     const modal = new ModalBuilder()
       .setCustomId('ticket:renameModal')

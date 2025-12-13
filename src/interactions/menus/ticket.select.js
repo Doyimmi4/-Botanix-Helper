@@ -3,6 +3,7 @@ const logger = require('../../utils/logger');
 const cfg = require('../../config/config');
 const { t } = require('../../utils/i18n');
 const store = require('../../utils/ticketStore');
+const { getStaffUsers } = require('../../utils/auth');
 
 function buildControls(ticket) {
   return new ActionRowBuilder().addComponents(
@@ -56,9 +57,10 @@ module.exports = {
       return interaction.reply({ flags: MessageFlags.Ephemeral, content: t(locale, 'ticket.bot_missing_perms') });
     }
 
-    const staffRoleId = category.staffRoleId && guild.roles.cache.has(category.staffRoleId) ? category.staffRoleId : null;
+    const staffUserIds = (category.staffUserIds && category.staffUserIds.length ? category.staffUserIds : getStaffUsers());
     // Ensure member is cached to avoid overwrite resolution issues
     await guild.members.fetch(user.id).catch(() => {});
+    for (const id of staffUserIds) { await guild.members.fetch(id).catch(() => {}); }
 
     const priority = category.defaultPriority || 'low';
     const count = guild.channels.cache.filter(c => c.type === ChannelType.GuildText && c.name.startsWith(`ticket-${category.id}`)).size + 1;
@@ -67,8 +69,8 @@ module.exports = {
     const overwrites = [
       { id: guild.roles.everyone.id, type: OverwriteType.Role, deny: [PermissionFlagsBits.ViewChannel] },
       { id: user.id, type: OverwriteType.Member, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.AttachFiles, PermissionFlagsBits.EmbedLinks] },
-      staffRoleId ? { id: staffRoleId, type: OverwriteType.Role, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] } : null,
-    ].filter(Boolean);
+      ...staffUserIds.map(id => ({ id, type: OverwriteType.Member, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] })),
+    ];
 
     const parent = cfg.tickets.categoryParentId || null;
 
@@ -109,7 +111,8 @@ module.exports = {
       .setDescription(t(locale, 'ticket.created_welcome', { user: `${user}` }))
       .setFooter({ text: `Priority: ${priority.toUpperCase()}` });
 
-    await channel.send({ content: `${user}${category.staffRoleId ? ` <@&${category.staffRoleId}>` : ''}`, embeds: [welcome], components: [buildControls(ticketMeta), buildSecondaryControls()] });
+    const staffPing = staffUserIds.length ? ' ' + staffUserIds.map(id => `<@${id}>`).join(' ') : '';
+    await channel.send({ content: `${user}${staffPing}`, embeds: [welcome], components: [buildControls(ticketMeta), buildSecondaryControls()] });
 
     logger.success(`Ticket created | User: ${user.tag} | Category: ${category.label}`);
 

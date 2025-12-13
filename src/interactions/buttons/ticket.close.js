@@ -2,6 +2,7 @@ const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('
 const logger = require('../../utils/logger');
 const cfg = require('../../config/config');
 const store = require('../../utils/ticketStore');
+const { canClose } = require('../../utils/auth');
 
 module.exports = {
   customId: 'ticket:close',
@@ -15,14 +16,14 @@ module.exports = {
     const g = store.getGuild(channel.guild.id);
     const meta = g[channel.id];
 
-    const isStaff = cfg.tickets.categories.some(c => c.staffRoleId && interaction.member.roles.cache.has(c.staffRoleId));
-    const isOpener = channel.topic.includes(`uid:${user.id}`);
-    if (!isStaff && !isOpener) {
+    const openerId = channel.topic.match(/uid:(\d{17,20})/)[1];
+    if (!canClose(user.id, openerId)) {
       logger.warn('Unauthorized ticket close attempt');
-      return interaction.reply({ ephemeral: true, content: 'Only staff or the ticket opener can close this ticket.' });
+      return interaction.reply({ ephemeral: true, content: 'Only support or the ticket opener can close this ticket.' });
     }
 
     meta.status = 'closed';
+    meta.lastActivity = Date.now();
     store.setGuild(channel.guild.id, g);
 
     const row = new ActionRowBuilder().addComponents(
@@ -32,7 +33,6 @@ module.exports = {
     );
 
     await channel.permissionOverwrites.edit(channel.guild.roles.everyone, { ViewChannel: false }).catch(() => {});
-    const openerId = channel.topic.match(/uid:(\d{17,20})/)[1];
     await channel.permissionOverwrites.edit(openerId, { SendMessages: false }).catch(() => {});
 
     const embed = new EmbedBuilder().setColor(cfg.tickets.embedColor).setDescription('🔒 Ticket closed. You can reopen or delete it with the buttons below.');

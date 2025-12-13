@@ -2,6 +2,7 @@ const { asAttachment } = require('../../utils/transcript');
 const { EmbedBuilder } = require('discord.js');
 const cfg = require('../../config/config');
 const logger = require('../../utils/logger');
+const { isStaff } = require('../../utils/auth');
 
 module.exports = {
   customId: 'ticket:transcript',
@@ -9,6 +10,10 @@ module.exports = {
     const channel = interaction.channel;
     const isTicket = channel.topic && channel.topic.includes('uid:');
     if (!isTicket) return interaction.reply({ ephemeral: true, content: 'This is not a ticket channel.' });
+
+    if (!isStaff(interaction.user.id)) {
+      return interaction.reply({ ephemeral: true, content: 'Only support can generate transcripts.' });
+    }
 
     await interaction.deferReply({ ephemeral: true });
     try {
