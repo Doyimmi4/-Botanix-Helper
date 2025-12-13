@@ -1,0 +1,47 @@
+{
+  "ticket": {
+    "panel_title": "🌸 Need a Hand?",
+    "panel_desc": "Select the category that best matches your needs. Our friendly team will be there soon!",
+    "panel_placeholder": "Choose a cute little help category 💗",
+
+    "created_ephemeral": "Your ticket has been created: {channel}",
+    "duplicate": "You already have an open ticket, sweetie! Check your channels. 💗",
+    "created_welcome": "Hey {user}, welcome to your cozy support corner! Tell us about your situation and we'll take care of you.",
+
+    "btn_close": "Close Ticket",
+    "btn_reopen": "Reopen Ticket",
+    "btn_delete": "Delete Ticket",
+    "btn_claim": "Claim Ticket",
+    "btn_unclaim": "Unclaim Ticket",
+    "btn_rename": "Rename Ticket",
+    "btn_priority": "Set Priority",
+    "btn_transcript": "Generate Transcript",
+    "btn_inactive": "Mark Inactive",
+
+    "closed": "🔒 Ticket closed. You can reopen or delete it with the buttons below.",
+    "reopened": "🔁 Ticket reopened. Welcome back!",
+    "deleted": "🗑️ Ticket will be deleted in 5 seconds...",
+    "claimed": "📌 Ticket claimed by {user}.",
+    "unclaimed": "📌 Ticket unclaimed.",
+
+    "rename_modal_title": "Rename Ticket",
+    "rename_modal_label": "Custom name (a-z, 3-24 chars)",
+    "rename_success": "✏️ Renamed to {name}",
+
+    "priority_set": "🏷️ Priority set to {priority}",
+
+    "transcript_start": "📄 Generating transcript...",
+    "transcript_done": "📄 Transcript generated.",
+
+    "inactive_marked": "⏰ Marked as inactive.",
+
+    "not_ticket": "This is not a ticket channel.",
+    "no_permission": "You don't have permission to do that.",
+    "bot_missing_perms": "I need the Manage Channels permission to create tickets.",
+
+    "stats_title": "Ticket Stats",
+    "stats_desc": "Total: {total} | Open: {open} | Closed: {closed}",
+
+    "error_generic": "❌ Oops! Something went wrong. Please try again later."
+  }
+}
