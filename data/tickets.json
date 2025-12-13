@@ -1,18 +1,5 @@
 {
   "tickets": {
-    "1449133116663791638": {
-      "1449220028305248359": {
-        "id": "1449220028305248359",
-        "guildId": "1449133116663791638",
-        "creatorId": "1333518488777523274",
-        "categoryId": "billing",
-        "priority": "medium",
-        "createdAt": 1765591380072,
-        "claimedBy": null,
-        "status": "open",
-        "customName": null,
-        "lastActivity": 1765593335989
-      }
-    }
+    "1449133116663791638": {}
   }
 }

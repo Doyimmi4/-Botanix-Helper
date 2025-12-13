@@ -17,7 +17,7 @@ module.exports = {
     const meta = g[channel.id];
     const openerId = channel.topic.match(/uid:(\d{17,20})/)[1];
 
-    const isAuthorized = isStaff(interaction.user.id) || (meta.status === 'closed' && interaction.user.id === openerId);
+    const isAuthorized = isStaff(interaction.member || interaction.user.id) || (meta.status === 'closed' && interaction.user.id === openerId);
     if (!isAuthorized) {
       logger.warn(`Unauthorized ticket delete attempt by ${interaction.user.id}`);
       return interaction.reply({ ephemeral: true, content: 'Only support can delete tickets, or the ticket opener can delete after it is closed.' });

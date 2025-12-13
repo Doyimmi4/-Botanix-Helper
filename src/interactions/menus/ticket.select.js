@@ -1,9 +1,10 @@
-const { PermissionFlagsBits, ChannelType, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, MessageFlags, OverwriteType } = require('discord.js');
+const { PermissionFlagsBits, ChannelType, CategoryChannel, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, MessageFlags, OverwriteType } = require('discord.js');
 const logger = require('../../utils/logger');
 const cfg = require('../../config/config');
 const { t } = require('../../utils/i18n');
 const store = require('../../utils/ticketStore');
 const { getStaffUsers } = require('../../utils/auth');
+const mod = require('../../utils/moderationStore');
 
 function buildControls(ticket) {
   return new ActionRowBuilder().addComponents(
@@ -52,15 +53,23 @@ module.exports = {
       return interaction.reply({ flags: MessageFlags.Ephemeral, content: 'You have reached your ticket limit.' });
     }
 
+    // Block blacklisted users from creating tickets
+    if (mod.isBlacklisted(guild.id, user.id)) {
+      return interaction.reply({ flags: MessageFlags.Ephemeral, content: 'You are blacklisted from creating tickets.' });
+    }
+
     if (!guild.members.me.permissions.has(PermissionFlagsBits.ManageChannels)) {
       logger.error('Missing ManageChannels permission to create ticket');
       return interaction.reply({ flags: MessageFlags.Ephemeral, content: t(locale, 'ticket.bot_missing_perms') });
     }
 
     const staffUserIds = (category.staffUserIds && category.staffUserIds.length ? category.staffUserIds : getStaffUsers());
+    const staffRoleIds = Array.from(new Set([...(cfg.tickets.staffRoleIds || [])]));
+    const ownerIds = Array.from(new Set([...(cfg.bot.owners || [])]));
+
     // Ensure member is cached to avoid overwrite resolution issues
     await guild.members.fetch(user.id).catch(() => {});
-    for (const id of staffUserIds) { await guild.members.fetch(id).catch(() => {}); }
+    for (const id of [...staffUserIds, ...ownerIds]) { await guild.members.fetch(id).catch(() => {}); }
 
     const priority = category.defaultPriority || 'low';
     const count = guild.channels.cache.filter(c => c.type === ChannelType.GuildText && c.name.startsWith(`ticket-${category.id}`)).size + 1;
@@ -68,11 +77,63 @@ module.exports = {
 
     const overwrites = [
       { id: guild.roles.everyone.id, type: OverwriteType.Role, deny: [PermissionFlagsBits.ViewChannel] },
-      { id: user.id, type: OverwriteType.Member, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.AttachFiles, PermissionFlagsBits.EmbedLinks] },
-      ...staffUserIds.map(id => ({ id, type: OverwriteType.Member, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] })),
+      // Ticket opener
+      { id: user.id, type: OverwriteType.Member, allow: [
+        PermissionFlagsBits.ViewChannel,
+        PermissionFlagsBits.SendMessages,
+        PermissionFlagsBits.ReadMessageHistory,
+        PermissionFlagsBits.AttachFiles,
+        PermissionFlagsBits.EmbedLinks,
+      ] },
+      // Staff roles
+      ...staffRoleIds.map(id => ({ id, type: OverwriteType.Role, allow: [
+        PermissionFlagsBits.ViewChannel,
+        PermissionFlagsBits.SendMessages,
+        PermissionFlagsBits.ReadMessageHistory,
+        PermissionFlagsBits.AttachFiles,
+        PermissionFlagsBits.EmbedLinks,
+      ]})),
+      // Staff users
+      ...staffUserIds.map(id => ({ id, type: OverwriteType.Member, allow: [
+        PermissionFlagsBits.ViewChannel,
+        PermissionFlagsBits.SendMessages,
+        PermissionFlagsBits.ReadMessageHistory,
+        PermissionFlagsBits.AttachFiles,
+        PermissionFlagsBits.EmbedLinks,
+      ] })),
+      // Bot owners
+      ...ownerIds.map(id => ({ id, type: OverwriteType.Member, allow: [
+        PermissionFlagsBits.ViewChannel,
+        PermissionFlagsBits.SendMessages,
+        PermissionFlagsBits.ReadMessageHistory,
+        PermissionFlagsBits.AttachFiles,
+        PermissionFlagsBits.EmbedLinks,
+      ] })),
     ];
 
-    const parent = cfg.tickets.categoryParentId || null;
+    let parent = cfg.tickets.categoryParentId || null;
+
+    // Auto-create category if no parent ID configured but a name is provided
+    if (!parent && cfg.tickets.categoryParentName) {
+      const existing = guild.channels.cache.find(c => c.type === ChannelType.GuildCategory && c.name.toLowerCase() === cfg.tickets.categoryParentName.toLowerCase());
+      if (existing) {
+        parent = existing.id;
+      } else {
+        try {
+          const createdCat = await guild.channels.create({
+            name: cfg.tickets.categoryParentName,
+            type: ChannelType.GuildCategory,
+            reason: 'Auto-created ticket category',
+            permissionOverwrites: [
+              { id: guild.roles.everyone.id, type: OverwriteType.Role, deny: [PermissionFlagsBits.ViewChannel] },
+            ],
+          });
+          parent = createdCat.id;
+        } catch (e) {
+          logger.warn(`Could not auto-create category: ${e.message}`);
+        }
+      }
+    }
 
     const channel = await guild.channels.create({
       name,
@@ -115,6 +176,27 @@ module.exports = {
     await channel.send({ content: `${user}${staffPing}`, embeds: [welcome], components: [buildControls(ticketMeta), buildSecondaryControls()] });
 
     logger.success(`Ticket created | User: ${user.tag} | Category: ${category.label}`);
+
+    // Send log to configured channel, if available
+    try {
+      const logId = cfg.tickets.logChannelId;
+      if (logId) {
+        const logCh = guild.channels.cache.get(logId) || await guild.channels.fetch(logId).catch(() => null);
+        if (logCh) {
+          const logEmbed = new EmbedBuilder()
+            .setColor(category.color || cfg.tickets.embedColor)
+            .setTitle('🎫 Ticket Created')
+            .addFields(
+              { name: 'User', value: `${user} (${user.id})`, inline: true },
+              { name: 'Channel', value: `${channel}`, inline: true },
+              { name: 'Category', value: category.label || category.id, inline: true },
+              { name: 'Priority', value: String(priority).toUpperCase(), inline: true },
+            )
+            .setTimestamp();
+          await logCh.send({ embeds: [logEmbed] }).catch(() => {});
+        }
+      }
+    } catch {}
 
     try {
       await interaction.reply({ flags: MessageFlags.Ephemeral, content: t(locale, 'ticket.created_ephemeral', { channel: `${channel}` }) });

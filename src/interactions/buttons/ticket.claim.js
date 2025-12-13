@@ -15,7 +15,7 @@ module.exports = {
     const g = store.getGuild(channel.guild.id);
     const meta = g[channel.id];
 
-    if (!isStaff(interaction.user.id)) {
+    if (!isStaff(interaction.member || interaction.user.id)) {
       return interaction.reply({ ephemeral: true, content: 'Only support can claim/unclaim.' });
     }
 
