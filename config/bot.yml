@@ -1,0 +1,57 @@
+# Enterprise Discord Ticket Bot Configuration
+
+# Bot Settings
+token: ""
+logLevel: "${LOG_LEVEL:INFO}"
+defaultLocale: "${DEFAULT_LOCALE:en_US}"
+
+# Ticket Limits
+maxTicketsPerUser: 10
+maxTicketsPerGuild: 100
+autoCloseTimeout: 86400000  # 24 hours in milliseconds
+inactivityTimeout: 3600000  # 1 hour in milliseconds
+
+# Ticket Categories
+categories:
+  general:
+    label: "General Support"
+    description: "General questions and assistance"
+    emoji: "🎫"
+    staffRoleId: 0
+    color: 0xFFB6C1  # Light Pink
+    priority: "MEDIUM"
+    slaResponseTime: 3600000  # 1 hour
+    autoCloseTimeout: 86400000  # 24 hours
+    
+  bug:
+    label: "Bug Report"
+    description: "Report bugs and technical issues"
+    emoji: "🐛"
+    staffRoleId: 0
+    color: 0xFFB347  # Peach
+    priority: "HIGH"
+    slaResponseTime: 1800000  # 30 minutes
+    autoCloseTimeout: 172800000  # 48 hours
+    
+  feature:
+    label: "Feature Request"
+    description: "Suggest new features and improvements"
+    emoji: "💡"
+    staffRoleId: 0
+    color: 0xB19CD9  # Light Purple
+    priority: "LOW"
+    slaResponseTime: 7200000  # 2 hours
+    autoCloseTimeout: 259200000  # 72 hours
+    
+  urgent:
+    label: "Urgent Issue"
+    description: "Critical problems requiring immediate attention"
+    emoji: "⚠️"
+    staffRoleId: 0
+    color: 0xFFCCCB  # Light Red
+    priority: "URGENT"
+    slaResponseTime: 900000  # 15 minutes
+    autoCloseTimeout: 43200000  # 12 hours
+
+# Guild-specific configurations (will be populated at runtime)
+guilds: {}
